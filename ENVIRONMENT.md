@@ -4,7 +4,7 @@ Updated: 2026-12-14.
 
 ## Repository
 
-Run npm ci separately in mobile and backend. Use Node 22.18+ on the Node 22 line for CI parity. See [backend setup](backend/README.md) for Docker and embedded PostgreSQL. Independent web setup is planned.
+Run npm ci separately in mobile and backend. CI uses Node 22 for mobile and Node 24 (24.9+) for backend. See [backend setup](backend/README.md) for Docker and embedded PostgreSQL. Independent web setup is planned.
 
 ## Mobile stack
 

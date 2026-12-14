@@ -23,7 +23,7 @@ Redis is **not** used (decision recorded in the main documentation).
 
 ## Requirements
 
-- Node.js 22.18+ (tested on 22-compatible APIs; developed on Node 24) and npm.
+- Node.js 24.9+ (Jest requires native ESM loading for NestJS 12) and npm.
 - For the database: **Docker** (recommended) — *or* the Docker-free fallback described below.
 
 ## Run locally

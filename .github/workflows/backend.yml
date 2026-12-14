@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
@@ -38,7 +38,7 @@ jobs:
           curl --fail --retry 15 --retry-delay 2 --retry-connrefused http://127.0.0.1:3000/api/v1/health
       - name: Show runtime logs on failure
         if: failure()
-        run: docker logs smoke-api
+        run: docker logs smoke-api || true
       - name: Clean up smoke test
         if: always()
         run: |

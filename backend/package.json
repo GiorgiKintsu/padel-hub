@@ -4,7 +4,7 @@
   "private": true,
   "description": "Padel Hub backend (NestJS + PostgreSQL)",
   "engines": {
-    "node": ">=22.18.0"
+    "node": ">=24.9.0"
   },
   "scripts": {
     "build": "nest build",
