@@ -35,7 +35,7 @@ jobs:
             padel-hub-backend node dist/db-migrate-cli.js
           docker run -d --name smoke-api --network backend_default -p 127.0.0.1:3000:3000 \
             -e DATABASE_URL=postgresql://padel:padel_dev_only@db:5432/padel_hub padel-hub-backend
-          curl --fail --retry 15 --retry-delay 2 --retry-connrefused http://127.0.0.1:3000/api/v1/health
+          curl --fail --retry 15 --retry-delay 2 --retry-all-errors --max-time 5 --retry-max-time 45 http://127.0.0.1:3000/api/v1/health
       - name: Show runtime logs on failure
         if: failure()
         run: docker logs smoke-api || true
