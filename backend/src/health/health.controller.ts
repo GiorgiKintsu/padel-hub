@@ -9,12 +9,21 @@ import {
 } from '@nestjs/terminus';
 import { APP_ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
+import { MIGRATIONS_DIR } from '../database/migrations-dir.js';
+import { loadMigrationFiles, type MigrationFile } from '../database/migrator.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { JobsService } from '../jobs/jobs.service.js';
 
 @ApiTags('health')
 @Controller('health')
 export class HealthController {
+  private required: MigrationFile[] = [];
+
+  async onModuleInit(): Promise<void> {
+    this.required = await loadMigrationFiles(MIGRATIONS_DIR);
+    if (!this.required.length) throw new Error('No SQL migrations packaged');
+  }
+
   constructor(
     private readonly health: HealthCheckService,
     private readonly indicator: HealthIndicatorService,
@@ -47,9 +56,13 @@ export class HealthController {
   private async checkDatabase(): Promise<HealthIndicatorResult> {
     const probe = this.indicator.check('database');
     try {
-      const rows = await this.prisma.$queryRaw<{ version: string }[]>`
-        SELECT max(version) AS version FROM schema_migrations`;
-      return probe.up({ schemaVersion: rows[0]?.version ?? null });
+      const rows = await this.prisma.$queryRaw<Pick<MigrationFile, 'version' | 'filename' | 'checksum'>[]>`SELECT version, filename, checksum FROM schema_migrations ORDER BY version`;
+      // Newer append-only deployments may coexist with this instance during rollout.
+      const compatible = this.required.every(({ version, filename, checksum }, i) =>
+        rows[i]?.version === version && rows[i].filename === filename && rows[i].checksum === checksum,
+      );
+      if (!compatible) return probe.down({ message: 'incompatible migration history' });
+      return probe.up({ schemaVersion: rows.at(-1)?.version });
     } catch {
       return probe.down({ message: 'database unreachable or migrations not applied' });
     }

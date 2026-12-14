@@ -1,3 +1,4 @@
+import './config/load-env.js';
 import { MIGRATIONS_DIR } from './database/migrations-dir.js';
 import { runMigrations } from './database/migrator.js';
 

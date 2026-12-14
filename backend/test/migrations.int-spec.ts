@@ -1,4 +1,5 @@
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
@@ -40,12 +41,33 @@ describe('SQL migration runner (real PostgreSQL)', () => {
     expect(ext).toHaveLength(1);
   });
 
+  it('matches the Prisma mirror after applying SQL to an isolated database', async () => {
+    await runMigrations(db.url, REAL_MIGRATIONS);
+    // Keep runner metadata outside the public schema for this disposable comparison only.
+    await query(db.url, 'CREATE SCHEMA runner; ALTER TABLE schema_migrations SET SCHEMA runner');
+    execFileSync(process.execPath, [
+      join(process.cwd(), 'node_modules/prisma/build/index.js'), 'migrate', 'diff', '--from-config-datasource',
+      '--to-schema', 'prisma/schema.prisma', '--exit-code',
+    ], { env: { ...process.env, DATABASE_URL: db.url }, stdio: 'inherit' });
+  }, 30_000);
+
   it('refuses to run when an applied migration file was edited', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'mig-'));
     await writeFile(join(dir, '0001_a.sql'), 'CREATE TABLE a (id int);');
     await runMigrations(db.url, dir);
     await writeFile(join(dir, '0001_a.sql'), 'CREATE TABLE a (id int, extra int);');
     await expect(runMigrations(db.url, dir)).rejects.toThrow(/modified after it was applied/);
+  });
+
+  it('rejects retroactive inserts and renames before running new SQL', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'mig-'));
+    await writeFile(join(dir, '0002_b.sql'), 'SELECT 2');
+    await runMigrations(db.url, dir);
+    await rename(join(dir, '0002_b.sql'), join(dir, '0002_c.sql'));
+    await expect(runMigrations(db.url, dir)).rejects.toThrow(/renamed/);
+    await writeFile(join(dir, '0001_a.sql'), 'SELECT 1');
+    await expect(runMigrations(db.url, dir)).rejects.toThrow(/out-of-order/);
+    expect(await query(db.url, 'SELECT version FROM schema_migrations')).toEqual([{ version: '0002' }]);
   });
 
   it('rolls a failing migration back completely and does not record it', async () => {

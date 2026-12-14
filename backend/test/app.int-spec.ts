@@ -47,7 +47,7 @@ describe('Application (real PostgreSQL, real pg-boss)', () => {
   it('GET /api/v1/health reports database (with schema version) and jobs as up', async () => {
     const res = await request(app.getHttpServer()).get('/api/v1/health').expect(200);
     expect(res.body.status).toBe('ok');
-    expect(res.body.info.database).toEqual({ status: 'up', schemaVersion: '0001' });
+    expect(res.body.info.database).toEqual({ status: 'up', schemaVersion: expect.stringMatching(/^\d{4}$/) });
     expect(res.body.info.jobs.status).toBe('up');
   });
 
@@ -59,7 +59,7 @@ describe('Application (real PostgreSQL, real pg-boss)', () => {
   });
 
   it('unknown routes use the uniform error format', async () => {
-    const res = await request(app.getHttpServer()).get('/api/v1/nope').expect(404);
+    const res = await request(app.getHttpServer()).get('/api/v1/nope?invite=private').expect(404);
     expect(res.body).toMatchObject({ statusCode: 404, error: 'NOT FOUND', path: '/api/v1/nope' });
     expect(typeof res.body.timestamp).toBe('string');
   });
@@ -76,6 +76,25 @@ describe('Application (real PostgreSQL, real pg-boss)', () => {
     expect(jobId).toEqual(expect.any(String));
     const row = await eventually(() => prisma.appMeta.findUnique({ where: { key: 'last_job_ping' } }));
     expect(new Date(row.value).getTime()).not.toBeNaN();
+  });
+
+  it.each([
+    'DELETE FROM schema_migrations',
+    "UPDATE schema_migrations SET version = '0000' WHERE version = '0001'",
+    "UPDATE schema_migrations SET checksum = 'changed' WHERE version = '0001'",
+  ])('rejects incompatible history: %s', async (sql) => {
+    const prisma = app.get(PrismaService);
+    await prisma.$executeRawUnsafe('CREATE TABLE saved_history AS TABLE schema_migrations');
+    try {
+      await prisma.$executeRawUnsafe(sql);
+      await request(app.getHttpServer()).get('/api/v1/health').expect(503);
+    } finally {
+      await prisma.$transaction([
+        prisma.$executeRawUnsafe('DELETE FROM schema_migrations'),
+        prisma.$executeRawUnsafe('INSERT INTO schema_migrations SELECT * FROM saved_history'),
+        prisma.$executeRawUnsafe('DROP TABLE saved_history'),
+      ]);
+    }
   });
 
   it('readiness turns 503 when the schema check fails', async () => {

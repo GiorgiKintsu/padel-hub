@@ -8,5 +8,6 @@ for (const pair of process.argv.slice(2, sep)) {
   env[pair.slice(0, i)] = pair.slice(i + 1);
 }
 const [cmd, ...args] = process.argv.slice(sep + 1);
-const child = spawn(cmd, args, { stdio: 'inherit', env, shell: true });
+const npmCli = cmd === 'npm' && process.env.npm_execpath;
+const child = spawn(npmCli ? process.execPath : cmd, npmCli ? [npmCli, ...args] : args, { stdio: 'inherit', env });
 child.on('exit', (code) => process.exit(code ?? 1));

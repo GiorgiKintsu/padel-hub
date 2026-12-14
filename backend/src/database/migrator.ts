@@ -81,25 +81,21 @@ export async function runMigrations(
     const { rows } = await client.query<{ version: string; checksum: string; filename: string }>(
       'SELECT version, checksum, filename FROM schema_migrations',
     );
-    const applied = new Map(rows.map((r) => [r.version, r]));
-    const known = new Set(files.map((f) => f.version));
-    for (const row of rows) {
-      if (!known.has(row.version)) {
-        throw new Error(`Database has migration ${row.filename} that is missing from the migrations folder`);
+    // Validate the full applied prefix before executing any pending SQL.
+    rows.sort((a, b) => a.version.localeCompare(b.version));
+    for (const [index, row] of rows.entries()) {
+      const file = files[index];
+      if (!file || file.version !== row.version) {
+        throw new Error(`Migration history mismatch at ${row.filename}: missing or out-of-order migration`);
       }
+      if (row.filename !== file.filename) throw new Error(`Applied migration ${row.filename} was renamed`);
+      if (row.checksum !== file.checksum) {
+        throw new Error(`Migration ${file.filename} was modified after it was applied. Add a new migration.`);
+      }
+      result.alreadyApplied.push(file.filename);
     }
 
-    for (const file of files) {
-      const existing = applied.get(file.version);
-      if (existing) {
-        if (existing.checksum !== file.checksum) {
-          throw new Error(
-            `Migration ${file.filename} was modified after it was applied. Do not edit applied migrations; add a new one.`,
-          );
-        }
-        result.alreadyApplied.push(file.filename);
-        continue;
-      }
+    for (const file of files.slice(rows.length)) {
       log(`Applying migration ${file.filename}`);
       try {
         if (file.transactional) await client.query('BEGIN');

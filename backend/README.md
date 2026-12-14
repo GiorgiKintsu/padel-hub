@@ -4,7 +4,7 @@ NestJS + TypeScript (strict) + PostgreSQL. REST API under `/api/v1`, OpenAPI at 
 Product rules live only in [`../docs/PADEL_HUB_FULL_DOCUMENTATION.md`](../docs/PADEL_HUB_FULL_DOCUMENTATION.md);
 this file is about running and testing the code.
 
-**Status: stage A (foundation).** There are no business endpoints yet — only health checks. Auth, clubs,
+**Status: stage A.1 (foundation hardening).** There are no business endpoints yet — only health checks. Auth, clubs,
 booking and the rest arrive in stages B–H.
 
 ## What exists
@@ -61,7 +61,11 @@ curl http://localhost:3000/api/v1/health
 
 Production-style start: `npm run build && npm run db:migrate && npm run start:prod`.
 
+The API and migration CLI load .env from the working directory. Exported values take precedence. Build before running compiled CLI commands.
+
 ## Migrations
+
+Applied files must form an unchanged prefix, including names. Readiness returns 503 for missing or incompatible required history. Newer appended versions are allowed for compatible rolling releases. For failed nontransactional SQL inspect partial effects and reconcile them before retrying.
 
 All schema changes are SQL files in `migrations/`, named `NNNN_description.sql` (four digits, lowercase).
 Prisma Migrate is deliberately **not** used: the booking core needs PostgreSQL features Prisma cannot
@@ -88,6 +92,8 @@ npm run test:e2e:embedded   # same tests, PostgreSQL from the `embedded-postgres
 Integration tests use a **real** PostgreSQL and real `pg-boss`; every test file gets its own freshly created
 database. `TEST_DB` selects the source: `testcontainers` (default), `embedded`, or `TEST_DATABASE_URL=…`
 (an existing server).
+
+Integration tests use Prisma migrate diff in read-only mode on a disposable migrated database with runner metadata moved out of public. Keep SQL-only constraints covered by dedicated tests.
 
 What the tests prove today:
 

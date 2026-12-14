@@ -46,7 +46,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       statusCode,
       error: HttpStatus[statusCode]?.toString().replace(/_/g, ' ') ?? 'Error',
       message,
-      path: req.originalUrl,
+      path: req.originalUrl.split('?', 1)[0] ?? req.path,
       timestamp: new Date().toISOString(),
       ...(details === undefined ? {} : { details }),
     };

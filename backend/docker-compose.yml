@@ -10,7 +10,7 @@ services:
       POSTGRES_PASSWORD: padel_dev_only
       POSTGRES_DB: padel_hub
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - padel_pgdata:/var/lib/postgresql/data
     healthcheck:

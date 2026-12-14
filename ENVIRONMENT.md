@@ -1,8 +1,12 @@
 # Padel Hub — development environment
 
-Updated: 2026-11-16.
+Updated: 2026-12-14.
 
-## Stack
+## Repository
+
+Run npm ci separately in mobile and backend. Use Node 22.18+ on the Node 22 line for CI parity. See [backend setup](backend/README.md) for Docker and embedded PostgreSQL. Independent web setup is planned.
+
+## Mobile stack
 
 - React Native + Expo SDK 58 + TypeScript + Expo Router.
 - Node.js 22 and npm; use the committed package lock with `npm ci`.

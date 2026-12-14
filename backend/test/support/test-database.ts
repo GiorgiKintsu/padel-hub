@@ -74,7 +74,15 @@ async function embeddedServer(): Promise<TestServer> {
     mode: 'embedded',
     stop: async () => {
       // On Windows embedded-postgres' stop() occasionally never resolves; don't let that hang the test run.
-      await Promise.race([server.stop().catch(() => undefined), new Promise((r) => setTimeout(r, 8000))]);
+      let timer: NodeJS.Timeout | undefined;
+      try {
+        const timeout = new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, 8000);
+        });
+        await Promise.race([server.stop(), timeout]);
+      } finally {
+        clearTimeout(timer);
+      }
       await rm(dir, { recursive: true, force: true }).catch(() => undefined);
     },
   };
