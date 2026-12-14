@@ -1,0 +1,46 @@
+name: backend
+
+on:
+  push:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+  pull_request:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      # Integration tests start a throw-away PostgreSQL through Testcontainers (Docker is available on ubuntu-latest).
+      - run: npm test
+      - run: npm run build
+      - name: Docker image builds
+        run: docker build -t padel-hub-backend .
+      - name: Verify the runtime image against PostgreSQL
+        run: |
+          docker compose -p backend up -d --wait db
+          docker run --rm --network backend_default \
+            -e DATABASE_URL=postgresql://padel:padel_dev_only@db:5432/padel_hub \
+            padel-hub-backend node dist/db-migrate-cli.js
+          docker run -d --name smoke-api --network backend_default -p 127.0.0.1:3000:3000 \
+            -e DATABASE_URL=postgresql://padel:padel_dev_only@db:5432/padel_hub padel-hub-backend
+          curl --fail --retry 15 --retry-delay 2 --retry-all-errors --max-time 5 --retry-max-time 45 http://127.0.0.1:3000/api/v1/health
+      - name: Show runtime logs on failure
+        if: failure()
+        run: docker logs smoke-api || true
+      - name: Clean up smoke test
+        if: always()
+        run: |
+          docker rm -f smoke-api || true
+          docker compose -p backend down -v

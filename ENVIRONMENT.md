@@ -1,8 +1,12 @@
 # Padel Hub — development environment
 
-Updated: 2026-11-16.
+Updated: 2026-12-14.
 
-## Stack
+## Repository
+
+Run npm ci separately in mobile and backend. CI uses Node 22 for mobile and Node 24 (24.9+) for backend. See [backend setup](backend/README.md) for Docker and embedded PostgreSQL. Independent web setup is planned.
+
+## Mobile stack
 
 - React Native + Expo SDK 58 + TypeScript + Expo Router.
 - Node.js 22 and npm; use the committed package lock with `npm ci`.
@@ -31,12 +35,10 @@ Use the current QR code and keep the development server running. Tunnel URLs are
 
 ## Verification
 
-On 2026-11-16, lint, TypeScript checks, and all eight booking model tests passed. Android and iOS bundles were also compiled successfully during localization verification. These checks do not replace testing on physical devices.
+On 2026-11-16, after the code was restructured, lint, TypeScript checks, and all 32 domain and translation tests passed, and the full booking path was walked through in the web preview. The Android and iOS bundles were last compiled before that restructuring. These checks do not replace testing on physical devices.
 
 ```sh
-npm run lint
-npm run typecheck
-node tests/booking.test.cjs
+npm run check   # lint + typecheck + tests
 ```
 
 Project requirements and current implementation status are recorded in `docs/PADEL_HUB_FULL_DOCUMENTATION.md`.
